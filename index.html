@@ -235,7 +235,6 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outli
         <div class="lbl" id="slotTitle">שעת התחלה</div>
         <div class="slots" id="slots" role="group" aria-labelledby="slotTitle"></div>
         <p class="hint" id="slotHint" aria-live="polite"></p>
-        <p class="hint" id="dayNote" aria-live="polite" hidden></p>
         <div class="err" id="whenErr" aria-live="polite"></div>
       </div>
     </div>
@@ -289,11 +288,8 @@ const CONFIG={
   demo:false,
   homeFee:90,
   // [פתיחה, סגירה] לפי יום בשבוע, 0 הוא ראשון; null הוא יום סגור
-  // ניצה עובדת בעבודה נוספת בימים א'-ה' עד 17:00-18:00, ובשישי לסירוגין
-  eveningHours:[18.5,22.5],
-  dayHours:[8,17],
-  // תאריך של יום שישי שבו ניצה עובדת; כשמוגדר, האתר חוסם אוטומטית את ימי השישי שבהם היא עובדת
-  fridayWorkAnchor:null,
+  // שעות קביעת תורים: א'-ה' 8:00-21:00; בשישי מסיימים לפני שבת
+  weekHours:[8,21],
   closeHolidays:true,
   slotMinutes:30,
   monthsAhead:18
@@ -439,19 +435,12 @@ function renderExtras(){
   $('partyRows').innerHTML=S.people.map((p,k)=>`<div class="person"><div class="phead"><b>מלווה ${k+1}</b><button type="button" class="chip" data-prm="${k}" aria-label="הסרת מלווה ${k+1}">הסרה</button></div><label class="field"><span>שירות</span><select data-psvc="${k}" aria-label="שירות למלווה ${k+1}">${PARTY_TYPES.map(id=>{const i=item(id);return `<option value="${id}" ${p.svc===id?'selected':''}>${i.n} – ${nis(i.p)}</option>`}).join('')}</select></label><div class="choices" role="group" aria-label="תוספות למלווה ${k+1}">${pa.map(a=>`<button type="button" class="chip" data-pad="${k}:${a.id}" aria-pressed="${p.ad.includes(a.id)}">${a.n} (+${nis(a.p)})</button>`).join('')}</div></div>`).join('')+(S.people.length<12?`<button type="button" class="btn ghost" data-padd="1">+ הוספת מלווה</button>`:'');
   $('readyWrap').hidden=!sc.ready;
 }
-// שירותי יום (יום החתונה, מלוות, ברית, יום הפקה) נקבעים באמצע השבוע רק בתיאום מראש; שאר השירותים בערב
-function dayType(){const s=svc(),c=svcCat();return !!(s&&(s.day||c.day))}
 // בשישי מסיימים לפני שבת: עד 13:30 בחורף ועד 15:00 בקיץ
-function fridayFree(d){
-  if(!CONFIG.fridayWorkAnchor)return true;
-  const a=parseIso(CONFIG.fridayWorkAnchor),weeks=Math.round((d-a)/(7*864e5));
-  return Math.abs(weeks)%2===1;
-}
 function hoursFor(d){
   const w=d.getDay();
   if(w===6)return null;
-  if(w===5){if(!fridayFree(d))return null;const m=d.getMonth();return[8,(m>=9||m<=2)?13.5:15]}
-  return dayType()?CONFIG.dayHours:CONFIG.eveningHours;
+  if(w===5){const m=d.getMonth();return[8,(m>=9||m<=2)?13.5:15]}
+  return CONFIG.weekHours;
 }
 function isOpen(d){return !!hoursFor(d)&&d>=firstBookable&&!(CONFIG.closeHolidays&&isHoliday(d))}
 function renderCal(){
@@ -477,14 +466,11 @@ function slotsFor(k){
 }
 function renderSlots(){
   const hint=$('slotHint'),box=$('slots');
-  if(!S.date){box.innerHTML='';$('dayNote').hidden=true;hint.textContent='בחרי תאריך כדי לראות את השעות האפשריות.';S.time=null;return}
+  if(!S.date){box.innerHTML='';hint.textContent='בחרי תאריך כדי לראות את השעות האפשריות.';S.time=null;return}
   const list=slotsFor(S.date);
   if(S.time&&!list.includes(S.time))S.time=null;
   box.innerHTML=list.map(t=>`<button type="button" class="slot" data-t="${t}" aria-pressed="${S.time===t}">${t}</button>`).join('');
   hint.textContent=list.length?(svc()?'השעות מחושבות לפי משך השירות שבחרת.':'בחרי שירות כדי לקבל שעות מדויקות.'):'משך השירות ארוך מיום העבודה הזה. ניתן לבחור יום אחר או לציין זאת בהערות.';
-  const dw=parseIso(S.date).getDay(),dn=$('dayNote');
-  dn.textContent=dw===5&&!CONFIG.fridayWorkAnchor?'בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.':(dw<5&&dayType())?'תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.':'';
-  dn.hidden=!dn.textContent;
 }
 function fmtDate(k){const d=parseIso(k);return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} (יום ${new Intl.DateTimeFormat('he-IL',{weekday:'long'}).format(d).replace('יום ','')})`}
 function message(){
@@ -809,8 +795,6 @@ const TR={
 "עד 8 שעות, כולל תיקוני איפור בסט":["Up to 8 hours, including touch-ups on set", "Jusqu'à 8 heures, retouches sur le plateau comprises", "Hasta 8 horas, con retoques en el set"],
 "בוק, תדמית או צילומי הריון":["Portfolio, headshot or maternity shoot", "Book, portrait ou séance grossesse", "Book, retrato o sesión de embarazo"],
 "ליווי באירוע לתיקונים, עד 3 שעות":["On-site touch-ups at the event, up to 3 hours", "Retouches pendant l'événement, jusqu'à 3 heures", "Retoques durante el evento, hasta 3 horas"],
-"בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.":["Nitza works alternate Fridays, so we'll confirm the date on WhatsApp.", "Nitza travaille un vendredi sur deux : nous confirmerons la date sur WhatsApp.", "Nitza trabaja un viernes sí y otro no, así que confirmaremos la fecha por WhatsApp."],
-"תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.":["Weekday daytime appointments are by prior arrangement only.", "Les rendez-vous en journée en semaine se prennent uniquement sur accord préalable.", "Las citas de día entre semana se fijan solo con acuerdo previo."],
 "קביעת תור בסגנון הזה":["Book this look","Réserver ce look","Reservar este look"],"התחלה מחדש":["Start over","Recommencer","Empezar de nuevo"]
 };
 const TR_RU={
@@ -954,8 +938,6 @@ const TR_RU={
 "עד 8 שעות, כולל תיקוני איפור בסט":"До 8 часов, включая коррекцию на площадке",
 "בוק, תדמית או צילומי הריון":"Портфолио, деловое фото или съёмка беременности",
 "ליווי באירוע לתיקונים, עד 3 שעות":"Коррекция на мероприятии, до 3 часов",
-"בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.":"Ница работает через пятницу, поэтому дату подтвердим в WhatsApp.",
-"תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.":"Дневные записи в будни — только по предварительной договорённости.",
 "קביעת תור בסגנון הזה":"Записаться на этот образ","התחלה מחדש":"Начать заново"
 };
 const L3={en:0,fr:1,es:2,ru:3};
