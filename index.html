@@ -70,7 +70,7 @@ h2{font:400 1.8rem/1.2 var(--display);margin:0;display:flex;gap:12px;align-items
 h2 span{font:700 .95rem var(--body);color:var(--gold);font-variant-numeric:tabular-nums}
 .hint{margin:0;color:var(--muted);font-size:.95rem}
 
-.palette{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;background:var(--ink);padding:18px 14px;border-radius:14px}
+.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;background:var(--ink);padding:18px 14px;border-radius:14px}
 .pan{all:unset;cursor:pointer;display:grid;justify-items:center;gap:8px;text-align:center;color:var(--bg);font-weight:600;font-size:.95rem;line-height:1.2}
 .pan i{display:block;width:min(100%,86px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,#ffffff88,transparent 42%),var(--c);box-shadow:inset 0 0 0 4px #00000022,inset 0 -6px 14px #00000033;transition:transform .18s}
 .pan:hover i{transform:scale(1.05)}
@@ -235,6 +235,7 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outli
         <div class="lbl" id="slotTitle">שעת התחלה</div>
         <div class="slots" id="slots" role="group" aria-labelledby="slotTitle"></div>
         <p class="hint" id="slotHint" aria-live="polite"></p>
+        <p class="hint" id="dayNote" aria-live="polite" hidden></p>
         <div class="err" id="whenErr" aria-live="polite"></div>
       </div>
     </div>
@@ -286,67 +287,58 @@ const CONFIG={
   // הקישור מהביו באינסטגרם; משמש כל עוד אין מספר, והוא לא יכול למלא את ההודעה מראש
   waLink:'https://wa.me/message/FPPZQN7XI7Z6N1',
   demo:false,
-  homeFee:100,
+  homeFee:90,
   // [פתיחה, סגירה] לפי יום בשבוע, 0 הוא ראשון; null הוא יום סגור
-  hours:{0:[9,20],1:[9,20],2:[9,20],3:[9,20],4:[9,20],5:[8,14],6:null},
+  // ניצה עובדת בעבודה נוספת בימים א'-ה' עד 17:00-18:00, ובשישי לסירוגין
+  eveningHours:[18.5,22.5],
+  dayHours:[8,17],
+  // תאריך של יום שישי שבו ניצה עובדת; כשמוגדר, האתר חוסם אוטומטית את ימי השישי שבהם היא עובדת
+  fridayWorkAnchor:null,
   closeHolidays:true,
   slotMinutes:30,
   monthsAhead:18
 };
 const CATS=[
   {id:'bride',name:'כלות',c:'var(--p1)',ready:true,note:'מומלץ לקבוע כמה חודשים מראש. איפור ניסיון נקבע בתור נפרד, כמה שבועות לפני החתונה.',items:[
-    {id:'bride-mu',n:'איפור כלה',d:'עמיד לאורך כל האירוע ומותאם לתאורת האולם ולצילום',m:120,p:1400},
-    {id:'bride-full',n:'איפור ועיצוב שיער לכלה',d:'חבילה מלאה ליום החתונה',m:210,p:2800},
-    {id:'bride-hair',n:'תסרוקת כלה',d:'כולל קיבוע הינומה ואביזרי שיער שתביאי איתך',m:90,p:1300},
-    {id:'bride-trial',n:'איפור ניסיון לכלה',d:'בונות יחד את המראה לפני יום החתונה',m:120,p:450},
-    {id:'bride-trial-hair',n:'איפור ותסרוקת ניסיון',d:'ניסיון מלא, כדי שביום החתונה לא יהיו הפתעות',m:180,p:800},
-    {id:'bride-pre',n:'אירועים לפני החתונה',d:'חינה, שבת כלה וצילומים לפני החתונה',m:90,p:700}]},
-  {id:'escort',name:'מלוות',c:'var(--p2)',ready:true,group:true,note:'ניתן להזמין עבור כמה נשים יחד. משך השירות והמחיר מחושבים לפי מספר הנשים.',items:[
-    {id:'esc-mom',n:'אם הכלה או אם החתן',d:'איפור עמיד ומחמיא, עדין לעור',m:60,p:450},
-    {id:'esc-mu',n:'איפור למלווה',d:'אחיות, גיסות וחברות',m:60,p:400},
-    {id:'esc-full',n:'איפור ועיצוב שיער למלווה',d:'מוכנות לצילומים',m:120,p:800},
-    {id:'esc-hair',n:'תסרוקת למלווה',d:'שיער גלי, אסוף או חצי אסוף',m:45,p:400},
-    {id:'esc-grandma',n:'סבתות הכלה והחתן',d:'איפור עדין ונוח לעור בוגר',m:45,p:350},
-    {id:'esc-momfull',n:'איפור ועיצוב שיער לאם הכלה או החתן',d:'מראה מלא ומוקפד לאירוע',m:120,p:850},
-    {id:'esc-blow',n:'פן או בייביליס למלווה',d:'שיער חלק או גלי, מוכן לצילומים',m:45,p:350},
-    {id:'esc-wig',n:'עיצוב פאה למלווה',d:'סירוק והתאמה לאירוע',m:60,p:350},
-    {id:'esc-scarf',n:'עיצוב מטפחת למלווה',d:'קשירה חגיגית שנשארת במקומה',m:30,p:150},
-    {id:'esc-girls',n:'ילדות ופרחוניות',d:'איפור עדין או תסרוקת לילדות בחתונה',m:30,p:150}]},
+    {id:'bride-mu',n:'איפור כלה',d:'עמיד לאורך כל האירוע, כולל ריסים והכנת העור',m:120,p:1000,day:true},
+    {id:'bride-full',n:'איפור ועיצוב שיער לכלה',d:'חבילה מלאה ליום החתונה',m:210,p:1900,day:true},
+    {id:'bride-hair',n:'תסרוקת כלה',d:'כולל קיבוע הינומה ואביזרי שיער שתביאי איתך',m:90,p:900,day:true},
+    {id:'bride-trial',n:'איפור ניסיון לכלה',d:'בונות יחד את המראה. המחיר מקוזז מהחבילה אם סוגרות',m:120,p:300},
+    {id:'bride-trial-hair',n:'איפור ותסרוקת ניסיון',d:'ניסיון מלא. המחיר מקוזז מהחבילה אם סוגרות',m:180,p:500},
+    {id:'bride-pre',n:'איפור לכלה בחינה או בשבת כלה',d:'איפור חגיגי ועמיד לאירועים שלפני החתונה',m:90,p:500,day:true}]},
+  {id:'escort',name:'מלוות',c:'var(--p2)',ready:true,group:true,day:true,note:'ניתן להזמין עבור כמה נשים יחד. משך השירות והמחיר מחושבים לפי מספר הנשים.',items:[
+    {id:'esc-mom',n:'אם הכלה או אם החתן',d:'איפור עמיד ומחמיא, עדין לעור',m:60,p:340},
+    {id:'esc-mu',n:'איפור למלווה',d:'אחיות, גיסות וחברות',m:60,p:300},
+    {id:'esc-full',n:'איפור ועיצוב שיער למלווה',d:'מוכנות לצילומים',m:120,p:560},
+    {id:'esc-hair',n:'תסרוקת או פן למלווה',d:'שיער גלי, חלק, אסוף או חצי אסוף',m:45,p:280},
+    {id:'esc-grandma',n:'סבתות הכלה והחתן',d:'איפור עדין ונוח לעור בוגר',m:45,p:260},
+    {id:'esc-momfull',n:'איפור ועיצוב שיער לאם הכלה או החתן',d:'מראה מלא ומוקפד לאירוע',m:120,p:620},
+    {id:'esc-girls',n:'ילדות ופרחוניות',d:'תוספת להזמנה אחרת באותו מקום',m:30,p:120}]},
   {id:'event',name:'ערב ואירועים',c:'var(--p3)',ready:true,note:'',items:[
-    {id:'ev-night',n:'איפור ערב',d:'לחתונה, לגאלה או לבילוי',m:60,p:450},
-    {id:'ev-full',n:'איפור ועיצוב שיער לאירוע',d:'מראה ערב שלם',m:120,p:800},
-    {id:'ev-henna',n:'איפור לחינה',d:'צבעוני, עשיר ועמיד',m:75,p:450},
-    {id:'ev-engage',n:'אירוסין ושבת חתן',d:'איפור חגיגי ורך',m:60,p:450},
-    {id:'ev-brit',n:'ברית ובריתה',d:'ליולדת: איפור קליל ועדין',m:45,p:400},
-    {id:'ev-batm',n:'בת מצווה',d:'איפור עדין המתאים לגיל',m:45,p:350},
-    {id:'ev-batmfull',n:'בת מצווה: איפור ותסרוקת',d:'חבילה מלאה לחגיגה',m:90,p:650},
-    {id:'ev-momb',n:'אם בר המצווה או בת המצווה',d:'איפור ערב המותאם לאירוע',m:60,p:450},
-    {id:'ev-prom',n:'נשף סיום',d:'זוהר, צעיר ומתאים לגיל',m:45,p:300}]},
+    {id:'ev-night',n:'איפור ערב',d:'לחתונה, לגאלה או לבילוי',m:60,p:300},
+    {id:'ev-full',n:'איפור ועיצוב שיער לאירוע',d:'מראה ערב שלם',m:120,p:580},
+    {id:'ev-henna',n:'איפור לחינה',d:'צבעוני, עשיר ועמיד',m:75,p:350},
+    {id:'ev-engage',n:'אירוסין ושבת חתן',d:'איפור חגיגי ורך',m:60,p:300},
+    {id:'ev-brit',n:'ברית ובריתה',d:'ליולדת: איפור קליל ועדין',m:45,p:300,day:true},
+    {id:'ev-batm',n:'בת מצווה',d:'איפור עדין המתאים לגיל',m:45,p:260},
+    {id:'ev-batmfull',n:'בת מצווה: איפור ותסרוקת',d:'חבילה מלאה לחגיגה',m:90,p:480},
+    {id:'ev-momb',n:'אם בר המצווה או בת המצווה',d:'איפור ערב המותאם לאירוע',m:60,p:300},
+    {id:'ev-prom',n:'נשף סיום',d:'זוהר, צעיר ומתאים לגיל',m:45,p:260}]},
   {id:'hair',name:'עיצוב שיער',c:'var(--p4)',ready:true,note:'',items:[
-    {id:'h-babyliss',n:'פן או בייביליס',d:'שיער חלק, גלי או תלתלים רכים',m:45,p:450},
-    {id:'h-updo',n:'תסרוקת ערב אסופה',d:'אסוף קלאסי, נמוך או גבוה',m:60,p:500},
-    {id:'h-half',n:'תסרוקת חצי אסופה',d:'רכה ונשית, מתאימה לכל אורך שיער',m:50,p:450},
-    {id:'h-girls',n:'צמות ותסרוקות לילדות',d:'לאירועים, לימי הולדת ולפורים',m:30,p:150},
-    {id:'h-wig',n:'עיצוב פאה',d:'סירוק, בייביליס והתאמה לאירוע',m:60,p:350},
-    {id:'h-scarf',n:'עיצוב מטפחת וכיסוי ראש',d:'קשירה חגיגית שנשארת במקומה כל הערב',m:30,p:150}]},
+    {id:'h-babyliss',n:'פן או בייביליס',d:'שיער חלק, גלי או תלתלים רכים',m:45,p:260},
+    {id:'h-updo',n:'תסרוקת ערב אסופה',d:'אסוף קלאסי, נמוך או גבוה',m:60,p:340},
+    {id:'h-half',n:'תסרוקת חצי אסופה',d:'רכה ונשית, מתאימה לכל אורך שיער',m:50,p:300},
+    {id:'h-girls',n:'צמות ותסרוקות לילדות',d:'תוספת להזמנה אחרת באותו מקום',m:30,p:120}]},
   {id:'studio',name:'הפקות וצילומים',c:'var(--p5)',ready:false,note:'',items:[
-    {id:'st-fashion',n:'תצוגות אופנה',d:'מראה אחיד לדוגמניות ועבודה מהירה מאחורי הקלעים',m:45,p:400},
-    {id:'st-prod',n:'הפקות אופנה וצילום',d:'ליווי יום צילום, כולל תיקוני איפור בסט',m:240,p:1500},
-    {id:'st-book',n:'בוק ותמונת תדמית',d:'איפור המותאם לצילום',m:60,p:400},
-    {id:'st-preg',n:'צילומי הריון ומשפחה',d:'טבעי ורענן',m:60,p:400},
-    {id:'st-tv',n:'טלוויזיה ובמה',d:'עמיד לתאורה חזקה',m:45,p:400},
-    {id:'st-art',n:'פורים ואיפור אמנותי',d:'דמויות, צבעים ואפקטים',m:60,p:300}]},
-  {id:'learn',name:'סדנאות',c:'var(--p6)',ready:false,note:'',items:[
-    {id:'l-solo',n:'שיעור איפור אישי',d:'לומדות על הפנים שלך ובמוצרים שלך',m:150,p:500},
-    {id:'l-group',n:'סדנת איפור לקבוצה',d:'מסיבת רווקות, יום הולדת או גיבוש, עד 10 משתתפות',m:180,p:1600},
-    {id:'l-teens',n:'סדנת בת מצווה',d:'טיפוח ואיפור עדין לנערות',m:120,p:1000},
-    {id:'l-kit',n:'ייעוץ מוצרים אישי',d:'עוברות יחד על תיק האיפור שלך ובונות שגרת טיפוח',m:60,p:300}]}
+    {id:'st-fashion',n:'תצוגות אופנה',d:'מראה אחיד לדוגמניות. המחיר לכל דוגמנית',m:45,p:300},
+    {id:'st-prod',n:'הפקות אופנה וצילום',d:'עד 8 שעות, כולל תיקוני איפור בסט',m:240,p:1600,day:true},
+    {id:'st-book',n:'בוק, תדמית או צילומי הריון',d:'איפור המותאם לצילום',m:60,p:300},
+    {id:'st-art',n:'פורים ואיפור אמנותי',d:'דמויות, צבעים ואפקטים',m:60,p:250}]}
 ];
 const ADDONS=[
-  {id:'lash',n:'הדבקת ריסים',p:100,m:15},
-  {id:'brow',n:'עיצוב גבות',p:60,m:15},
-  {id:'touch',n:'ליווי באירוע לתיקוני איפור',p:900,m:0,only:['bride']},
-  {id:'skin',n:'הכנת העור לאיפור',p:80,m:15}
+  {id:'lash',n:'הדבקת ריסים',p:50,m:15,not:['bride']},
+  {id:'brow',n:'עיצוב גבות',p:50,m:15},
+  {id:'touch',n:'ליווי באירוע לתיקונים, עד 3 שעות',p:750,m:0,only:['bride']}
 ];
 const $=id=>document.getElementById(id);
 // מחיר בתצוגה לפי כללי המספרים של השפה; בהודעה לניצה תמיד בפורמט העברי
@@ -367,7 +359,7 @@ const chosenAddons=()=>ADDONS.filter(a=>S.addons.has(a.id));
 // מלוות שמצטרפות לכלה באותו בוקר, וההפסקה בין סיום האיפור לשעת היציאה
 // מלוות שמצטרפות לכלה: לכל מלווה נבחר שירות משלה, וכמה מלוות לכל שירות
 const PARTY=new Set(['bride-mu','bride-full','bride-hair']),BUFFER=15;
-const PARTY_TYPES=['esc-mom','esc-momfull','esc-mu','esc-full','esc-hair','esc-blow','esc-wig','esc-scarf','esc-girls'];
+const PARTY_TYPES=['esc-mom','esc-momfull','esc-mu','esc-full','esc-hair','esc-grandma','esc-girls'];
 const item=id=>CATS.flatMap(c=>c.items).find(i=>i.id===id);
 // כל מלווה היא רשומה נפרדת: השירות שלה והתוספות שלה
 const partyOn=()=>PARTY.has(S.svc);
@@ -435,8 +427,9 @@ function renderExtras(){
   $('loc').innerHTML=[['studio','בסטודיו'],['home',`הגעה עד הבית (+${nis(CONFIG.homeFee)})`]].map(([v,t])=>`<button type="button" class="chip" data-l="${v}" aria-pressed="${S.loc===v}">${t}</button>`).join('');
   $('addrWrap').hidden=S.loc!=='home';
   const sc=svcCat();
-  ADDONS.forEach(a=>{if(a.only&&!a.only.includes(sc.id))S.addons.delete(a.id)});
-  $('addons').innerHTML=ADDONS.filter(a=>!a.only||a.only.includes(sc.id)).map(a=>`<button type="button" class="chip" data-a="${a.id}" aria-pressed="${S.addons.has(a.id)}">${a.n} (+${nis(a.p)})</button>`).join('');
+  const fits=a=>(!a.only||a.only.includes(sc.id))&&!(a.not&&a.not.includes(sc.id));
+  ADDONS.forEach(a=>{if(!fits(a))S.addons.delete(a.id)});
+  $('addons').innerHTML=ADDONS.filter(fits).map(a=>`<button type="button" class="chip" data-a="${a.id}" aria-pressed="${S.addons.has(a.id)}">${a.n} (+${nis(a.p)})</button>`).join('');
   $('countWrap').hidden=!sc.group;
   $('count').textContent=S.count;
   $('partyWrap').hidden=!PARTY.has(S.svc);
@@ -446,7 +439,21 @@ function renderExtras(){
   $('partyRows').innerHTML=S.people.map((p,k)=>`<div class="person"><div class="phead"><b>מלווה ${k+1}</b><button type="button" class="chip" data-prm="${k}" aria-label="הסרת מלווה ${k+1}">הסרה</button></div><label class="field"><span>שירות</span><select data-psvc="${k}" aria-label="שירות למלווה ${k+1}">${PARTY_TYPES.map(id=>{const i=item(id);return `<option value="${id}" ${p.svc===id?'selected':''}>${i.n} – ${nis(i.p)}</option>`}).join('')}</select></label><div class="choices" role="group" aria-label="תוספות למלווה ${k+1}">${pa.map(a=>`<button type="button" class="chip" data-pad="${k}:${a.id}" aria-pressed="${p.ad.includes(a.id)}">${a.n} (+${nis(a.p)})</button>`).join('')}</div></div>`).join('')+(S.people.length<12?`<button type="button" class="btn ghost" data-padd="1">+ הוספת מלווה</button>`:'');
   $('readyWrap').hidden=!sc.ready;
 }
-function isOpen(d){return !!CONFIG.hours[d.getDay()]&&d>=firstBookable&&!(CONFIG.closeHolidays&&isHoliday(d))}
+// שירותי יום (יום החתונה, מלוות, ברית, יום הפקה) נקבעים באמצע השבוע רק בתיאום מראש; שאר השירותים בערב
+function dayType(){const s=svc(),c=svcCat();return !!(s&&(s.day||c.day))}
+// בשישי מסיימים לפני שבת: עד 13:30 בחורף ועד 15:00 בקיץ
+function fridayFree(d){
+  if(!CONFIG.fridayWorkAnchor)return true;
+  const a=parseIso(CONFIG.fridayWorkAnchor),weeks=Math.round((d-a)/(7*864e5));
+  return Math.abs(weeks)%2===1;
+}
+function hoursFor(d){
+  const w=d.getDay();
+  if(w===6)return null;
+  if(w===5){if(!fridayFree(d))return null;const m=d.getMonth();return[8,(m>=9||m<=2)?13.5:15]}
+  return dayType()?CONFIG.dayHours:CONFIG.eveningHours;
+}
+function isOpen(d){return !!hoursFor(d)&&d>=firstBookable&&!(CONFIG.closeHolidays&&isHoliday(d))}
 function renderCal(){
   const v=S.view;
   const mt=new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(v);
@@ -463,18 +470,21 @@ function renderCal(){
   $('cal').innerHTML=h;
 }
 function slotsFor(k){
-  const hrs=CONFIG.hours[parseIso(k).getDay()];if(!hrs)return[];
+  const hrs=hoursFor(parseIso(k));if(!hrs)return[];
   const need=Math.max(minutes(),CONFIG.slotMinutes),out=[];
   for(let t=hrs[0]*60;t+need<=hrs[1]*60;t+=CONFIG.slotMinutes)out.push(pad(Math.floor(t/60))+':'+pad(t%60));
   return out;
 }
 function renderSlots(){
   const hint=$('slotHint'),box=$('slots');
-  if(!S.date){box.innerHTML='';hint.textContent='בחרי תאריך כדי לראות את השעות האפשריות.';S.time=null;return}
+  if(!S.date){box.innerHTML='';$('dayNote').hidden=true;hint.textContent='בחרי תאריך כדי לראות את השעות האפשריות.';S.time=null;return}
   const list=slotsFor(S.date);
   if(S.time&&!list.includes(S.time))S.time=null;
   box.innerHTML=list.map(t=>`<button type="button" class="slot" data-t="${t}" aria-pressed="${S.time===t}">${t}</button>`).join('');
   hint.textContent=list.length?(svc()?'השעות מחושבות לפי משך השירות שבחרת.':'בחרי שירות כדי לקבל שעות מדויקות.'):'משך השירות ארוך מיום העבודה הזה. ניתן לבחור יום אחר או לציין זאת בהערות.';
+  const dw=parseIso(S.date).getDay(),dn=$('dayNote');
+  dn.textContent=dw===5&&!CONFIG.fridayWorkAnchor?'בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.':(dw<5&&dayType())?'תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.':'';
+  dn.hidden=!dn.textContent;
 }
 function fmtDate(k){const d=parseIso(k);return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} (יום ${new Intl.DateTimeFormat('he-IL',{weekday:'long'}).format(d).replace('יום ','')})`}
 function message(){
@@ -787,6 +797,20 @@ const TR={
 "התקנת האפליקציה":["Installing the app","Installer l'application","Instalar la app"],
 "באייפון: לחצי על כפתור השיתוף (ריבוע עם חץ למעלה) בתחתית המסך, גללי ובחרי \"הוספה למסך הבית\", ואז לחצי \"הוסף\".":["On iPhone: tap the Share button (a square with an arrow pointing up) at the bottom of the screen, scroll down, choose \"Add to Home Screen\", then tap \"Add\".","Sur iPhone : touchez le bouton Partager (un carré avec une flèche vers le haut) en bas de l'écran, faites défiler, choisissez « Sur l'écran d'accueil », puis touchez « Ajouter ».","En iPhone: toca el botón Compartir (un cuadrado con una flecha hacia arriba) abajo en la pantalla, desplázate, elige \"Agregar a inicio\" y luego toca \"Agregar\"."],
 "באנדרואיד: פתחי את תפריט הדפדפן (שלוש הנקודות למעלה), ובחרי \"התקנת אפליקציה\" או \"הוספה למסך הבית\".":["On Android: open the browser menu (the three dots at the top) and choose \"Install app\" or \"Add to Home screen\".","Sur Android : ouvrez le menu du navigateur (les trois points en haut) et choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».","En Android: abre el menú del navegador (los tres puntos arriba) y elige \"Instalar app\" o \"Agregar a la pantalla principal\"."],
+"עמיד לאורך כל האירוע, כולל ריסים והכנת העור":["Lasts all night, lashes and skin prep included", "Tient toute la soirée, faux cils et préparation de la peau compris", "Dura toda la noche, incluye pestañas y preparación de la piel"],
+"בונות יחד את המראה. המחיר מקוזז מהחבילה אם סוגרות":["We create your look together. The price is deducted from the package if you book", "Nous créons votre look ensemble. Le prix est déduit du forfait si vous réservez", "Creamos juntas tu look. El precio se descuenta del paquete si reservas"],
+"ניסיון מלא. המחיר מקוזז מהחבילה אם סוגרות":["A full trial. The price is deducted from the package if you book", "Un essai complet. Le prix est déduit du forfait si vous réservez", "Prueba completa. El precio se descuenta del paquete si reservas"],
+"איפור לכלה בחינה או בשבת כלה":["Bride's makeup for the henna or Shabbat Kallah", "Maquillage de la mariée pour le henné ou le Chabbat Kalla", "Maquillaje de novia para la henna o el Shabat Kalá"],
+"איפור חגיגי ועמיד לאירועים שלפני החתונה":["Festive, long-lasting makeup for pre-wedding events", "Maquillage festif et longue tenue pour les événements avant le mariage", "Maquillaje festivo y duradero para los eventos previos a la boda"],
+"תסרוקת או פן למלווה":["Hairstyle or blow-dry for the bridal party", "Coiffure ou brushing pour les proches", "Peinado o secado para acompañantes"],
+"שיער גלי, חלק, אסוף או חצי אסוף":["Waves, straight, updo or half-up", "Ondulé, lisse, attaché ou semi-attaché", "Ondas, liso, recogido o semirrecogido"],
+"תוספת להזמנה אחרת באותו מקום":["Add-on to another booking at the same place", "En complément d'une autre réservation au même endroit", "Complemento de otra reserva en el mismo lugar"],
+"מראה אחיד לדוגמניות. המחיר לכל דוגמנית":["A consistent look for all models. Price per model", "Un look homogène pour les mannequins. Prix par mannequin", "Un look uniforme para las modelos. Precio por modelo"],
+"עד 8 שעות, כולל תיקוני איפור בסט":["Up to 8 hours, including touch-ups on set", "Jusqu'à 8 heures, retouches sur le plateau comprises", "Hasta 8 horas, con retoques en el set"],
+"בוק, תדמית או צילומי הריון":["Portfolio, headshot or maternity shoot", "Book, portrait ou séance grossesse", "Book, retrato o sesión de embarazo"],
+"ליווי באירוע לתיקונים, עד 3 שעות":["On-site touch-ups at the event, up to 3 hours", "Retouches pendant l'événement, jusqu'à 3 heures", "Retoques durante el evento, hasta 3 horas"],
+"בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.":["Nitza works alternate Fridays, so we'll confirm the date on WhatsApp.", "Nitza travaille un vendredi sur deux : nous confirmerons la date sur WhatsApp.", "Nitza trabaja un viernes sí y otro no, así que confirmaremos la fecha por WhatsApp."],
+"תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.":["Weekday daytime appointments are by prior arrangement only.", "Les rendez-vous en journée en semaine se prennent uniquement sur accord préalable.", "Las citas de día entre semana se fijan solo con acuerdo previo."],
 "קביעת תור בסגנון הזה":["Book this look","Réserver ce look","Reservar este look"],"התחלה מחדש":["Start over","Recommencer","Empezar de nuevo"]
 };
 const TR_RU={
@@ -918,6 +942,20 @@ const TR_RU={
 "התקנת האפליקציה":"Установка приложения",
 "באייפון: לחצי על כפתור השיתוף (ריבוע עם חץ למעלה) בתחתית המסך, גללי ובחרי \"הוספה למסך הבית\", ואז לחצי \"הוסף\".":"На iPhone: нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) внизу экрана, прокрутите и выберите «На экран „Домой“», затем нажмите «Добавить».",
 "באנדרואיד: פתחי את תפריט הדפדפן (שלוש הנקודות למעלה), ובחרי \"התקנת אפליקציה\" או \"הוספה למסך הבית\".":"На Android: откройте меню браузера (три точки вверху) и выберите «Установить приложение» или «Добавить на главный экран».",
+"עמיד לאורך כל האירוע, כולל ריסים והכנת העור":"Держится весь вечер, ресницы и подготовка кожи включены",
+"בונות יחד את המראה. המחיר מקוזז מהחבילה אם סוגרות":"Создаём образ вместе. Стоимость засчитывается в пакет при бронировании",
+"ניסיון מלא. המחיר מקוזז מהחבילה אם סוגרות":"Полная репетиция. Стоимость засчитывается в пакет при бронировании",
+"איפור לכלה בחינה או בשבת כלה":"Макияж невесты на хину или Шаббат Кала",
+"איפור חגיגי ועמיד לאירועים שלפני החתונה":"Праздничный стойкий макияж для событий до свадьбы",
+"תסרוקת או פן למלווה":"Причёска или укладка для сопровождающей",
+"שיער גלי, חלק, אסוף או חצי אסוף":"Локоны, гладкие, собранные или полусобранные волосы",
+"תוספת להזמנה אחרת באותו מקום":"Дополнение к другой записи в том же месте",
+"מראה אחיד לדוגמניות. המחיר לכל דוגמנית":"Единый образ для моделей. Цена за модель",
+"עד 8 שעות, כולל תיקוני איפור בסט":"До 8 часов, включая коррекцию на площадке",
+"בוק, תדמית או צילומי הריון":"Портфолио, деловое фото или съёмка беременности",
+"ליווי באירוע לתיקונים, עד 3 שעות":"Коррекция на мероприятии, до 3 часов",
+"בימי שישי ניצה עובדת לסירוגין, ולכן נאשר את התאריך בוואטסאפ.":"Ница работает через пятницу, поэтому дату подтвердим в WhatsApp.",
+"תור בשעות היום באמצע השבוע נקבע בתיאום מראש בלבד.":"Дневные записи в будни — только по предварительной договорённости.",
 "קביעת תור בסגנון הזה":"Записаться на этот образ","התחלה מחדש":"Начать заново"
 };
 const L3={en:0,fr:1,es:2,ru:3};
