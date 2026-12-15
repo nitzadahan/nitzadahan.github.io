@@ -254,6 +254,7 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outli
       <div class="field"><label for="phone">טלפון נייד</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="050-0000000" aria-required="true" aria-describedby="phoneErr"><div class="err" id="phoneErr" aria-live="polite"></div></div>
     </div>
     <div class="field"><label for="allergy">רגישות בעור או בעיניים, או אלרגיה למוצרים</label><input id="allergy" placeholder="אם אין, ניתן להשאיר ריק"></div>
+    <div class="field"><label for="promo">קוד הטבה (אם יש)</label><input id="promo" autocomplete="off" placeholder="למשל: לוק50"></div>
     <div class="field"><label for="notes">הערות והשראה</label><textarea id="notes" rows="2" placeholder="סוג האירוע, צבע השמלה, הסגנון שאת אוהבת. ניתן לצרף תמונות בוואטסאפ."></textarea></div>
     <div class="field"><label for="msg">כך תיראה ההודעה</label><textarea id="msg" class="preview" readonly dir="rtl" lang="he"></textarea></div>
     <div class="actions">
@@ -498,6 +499,7 @@ function message(){
   L.push('הערכת מחיר: '+price()+' ₪');
   L.push('שם: '+$('name').value.trim());
   L.push('טלפון: '+$('phone').value.trim());
+  if($('promo').value.trim())L.push('קוד הטבה: '+$('promo').value.trim());
   if($('allergy').value.trim())L.push('רגישויות: '+$('allergy').value.trim());
   const notes=[S.pick?'סגנון מהגלריה: '+LOOKS.find(l=>l.id===S.pick).n:'',$('notes').value.trim().replace(/\n/g,' '),S.wait?'אם המועד תפוס, אשמח להיכנס לרשימת ההמתנה':''].filter(Boolean).join('. ');
   if(notes)L.push('הערות: '+notes);
@@ -563,7 +565,7 @@ $('partyRows').addEventListener('change',e=>{
 });
 $('wait').onclick=()=>{S.wait=!S.wait;$('wait').setAttribute('aria-pressed',S.wait);renderSummary()};
 $('toForm').onclick=()=>{const target=!svc()?'h1s':(!S.date||!S.time)?'h3s':'h4s';$(target).scrollIntoView({behavior:SMOOTH(),block:'start'})};
-['name','phone','allergy','notes','addr','ready'].forEach(id=>$(id).addEventListener('input',renderSummary));
+['name','phone','allergy','promo','notes','addr','ready'].forEach(id=>$(id).addEventListener('input',renderSummary));
 $('send').addEventListener('click',e=>{
   renderSummary();
   if(!validate()){e.preventDefault();$('sendErr').textContent=$('sendErr').textContent||'חסרים פרטים. הם מסומנים למעלה.';return}
@@ -699,6 +701,8 @@ const TR={
 "שם מלא":["Full name","Nom complet","Nombre completo"],
 "טלפון נייד":["Mobile phone","Téléphone portable","Teléfono celular"],
 "רגישות בעור או בעיניים, או אלרגיה למוצרים":["Skin or eye sensitivity, or product allergies","Peau ou yeux sensibles, allergies aux produits","Sensibilidad en piel u ojos, o alergias a productos"],
+"קוד הטבה (אם יש)":["Promo code (if any)","Code promo (le cas échéant)","Código promocional (si tienes)"],
+"למשל: לוק50":["e.g. לוק50","ex. : לוק50","p. ej.: לוק50"],
 "אם אין, ניתן להשאיר ריק":["Leave blank if none","Laissez vide si aucune","Déjalo vacío si no hay"],
 "הערות והשראה":["Notes and inspiration","Remarques et inspiration","Notas e inspiración"],
 "סוג האירוע, צבע השמלה, הסגנון שאת אוהבת. ניתן לצרף תמונות בוואטסאפ.":["Type of event, dress color, the style you like. You can send photos on WhatsApp.","Type d'événement, couleur de la robe, le style que vous aimez. Vous pouvez envoyer des photos sur WhatsApp.","Tipo de evento, color del vestido, el estilo que te gusta. Puedes enviar fotos por WhatsApp."],
@@ -847,6 +851,8 @@ const TR_RU={
 "שם מלא":"Имя и фамилия",
 "טלפון נייד":"Мобильный телефон",
 "רגישות בעור או בעיניים, או אלרגיה למוצרים":"Чувствительность кожи или глаз, аллергия на косметику",
+"קוד הטבה (אם יש)":"Промокод (если есть)",
+"למשל: לוק50":"например: לוק50",
 "אם אין, ניתן להשאיר ריק":"Если нет, оставьте пустым",
 "הערות והשראה":"Пожелания и вдохновение",
 "סוג האירוע, צבע השמלה, הסגנון שאת אוהבת. ניתן לצרף תמונות בוואטסאפ.":"Тип мероприятия, цвет платья, стиль, который вам нравится. Фото можно прислать в WhatsApp.",
